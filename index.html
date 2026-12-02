@@ -125,6 +125,10 @@ body.mj-hide .ayat:not(.pre):not(.rv) :is(.latin,.id,.guide){display:none}
 .stat{font-style:normal;font-size:12px;font-weight:600;background:var(--soft);border:1px solid var(--line);color:var(--gold);padding:3px 12px;border-radius:999px}
 .topnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 @media(max-width:560px){header{padding:12px 14px;gap:10px}header h1{font-size:17px}header .logo{width:44px;height:44px;font-size:24px}.hm h2{font-size:25px}}
+.selx{width:100%;padding:7px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);margin-bottom:8px}
+.c{flex-wrap:wrap;justify-content:center}
+.c .sk{width:auto;border-radius:999px;padding:0 12px;font-size:12px}
+.c button:disabled{opacity:.35;cursor:default}
 </style>
 </head>
 <body data-view="home">
@@ -170,8 +174,10 @@ body.mj-hide .ayat:not(.pre):not(.rv) :is(.latin,.id,.guide){display:none}
         <label class="tg">Putar otomatis surah berikutnya <input type="checkbox" id="auto" checked></label>
       </section>
       <section class="card box"><h3>KALIBRASI WAKTU <span id="calS"></span></h3>
-        <p class="hint" style="margin:0 4px 10px">Putar dari awal, lalu tekan Tandai tepat saat tiap bagian mulai: Ta'awudz, Basmalah, lalu Ayat 1, 2, dan seterusnya (di Murajaah, hanya An-Naba yang memakai Ta'awudz).</p>
-        <div class="presets"><button class="btn" id="calGo">Mulai kalibrasi</button><button class="btn" id="calMark" disabled>Tandai</button></div>
+        <p class="hint" style="margin:0 4px 10px">Putar dari awal. Pilih bagian yang akan dibaca, lalu tekan Tandai tepat saat bagian itu mulai. Jika ayat dibaca berulang, tekan Ulang ayat tadi. Tekan Selesai di akhir.</p>
+        <select id="calSeg" class="selx" aria-label="Bagian"></select>
+        <div class="presets"><button class="btn" id="calGo">Mulai</button><button class="btn" id="calMark" disabled>Tandai</button><button class="btn" id="calRep" disabled>Ulang ayat tadi</button><button class="btn" id="calUndo" disabled>Urungkan</button></div>
+        <button class="btn" id="calDone" disabled>Selesai &amp; simpan</button>
         <textarea id="calOut" rows="3" readonly class="hide"></textarea>
         <button class="btn hide" id="calCopy" style="margin-top:8px">Salin data waktu</button>
         <button class="btn" id="calReset" style="margin-top:8px">Hapus kalibrasi surah ini</button>
@@ -197,9 +203,9 @@ body.mj-hide .ayat:not(.pre):not(.rv) :is(.latin,.id,.guide){display:none}
   <div class="t"><b id="pName">Pilih surah</b><small id="pSub">Tekan putar untuk mulai</small></div>
   <div class="pm">
     <div class="c">
-      <button id="prev" aria-label="Ayat sebelumnya">⏮</button>
+      <button id="prevS" class="sk" aria-label="Surah sebelumnya">‹ Surah</button><button id="prev" aria-label="Ayat sebelumnya" title="Ayat sebelumnya">⏮</button>
       <button id="play" class="p" aria-label="Putar atau jeda">▶</button>
-      <button id="next" aria-label="Ayat berikutnya">⏭</button>
+      <button id="next" aria-label="Ayat berikutnya" title="Ayat berikutnya">⏭</button><button id="nextS" class="sk" aria-label="Surah berikutnya">Surah ›</button>
       <button id="stop" aria-label="Berhenti">⏹</button>
     </div>
     <div class="bar"><span id="t1">00:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="t2">00:00</span></div>
@@ -217,8 +223,14 @@ const CONFIG = {
   audioDir: ""            // kosong = mp3 sejajar dengan index.html
 };
 // Catatan seni tilawah per ayat (opsional): "nomorSurah:nomorAyat": "teks"
-// Waktu mulai (detik) per surah, urutan: Ta'awudz, Basmalah, Ayat 1, 2, ... (di Murajaah, Ta'awudz hanya An-Naba) (hasil dari Kalibrasi Waktu)
-const TIMES = { /* "Tilawah_Al_Ma_un__m4a.mp3": [2, 17, 24.5, 31, 39, 47, 55, 62], */ };
+// Waktu hasil Kalibrasi Waktu, per file: [detik, nomor bagian]. Bagian 0 = Ta'awudz, 1 = Basmalah, 2 = Ayat 1, dst.
+// Ayat yang dibaca berulang cukup ditulis lagi, misalnya [[2.7,0],[10,1],[21,2],[40,3],[58,3],[75,4]]
+const TIMES = {
+"Tilawah Ad Dhuha.m4a.mp3": [[4.33,0],[19.11,1],[36.13,2],[38.01,3],[47.93,4],[60.3,5],[70.72,6],[85.94,7],[98.78,8],[116.41,9],[132.48,10],[144.73,11],[160.42,12],[164.14,12],[169.16,12],[182.31,12]],
+"Tilawah At Tin.m4a.mp3": [[3.34,0],[20.12,1],[40.46,2],[56.57,3],[69,4],[88.77,5],[114.07,6],[137.87,7],[167.89,8],[175.48,9]],
+"Tilawah Al Alaq .m4a.mp3": [[1.47,0],[14.44,1],[31.12,2],[41.45,3],[57.66,4],[64.07,5],[74.8,6],[89.78,7],[107.87,8],[115.31,9],[128.72,10],[134.27,11],[146.52,12],[156.84,13],[167.35,14],[179.06,15],[195.63,16],[216.22,17],[231.38,18],[236.45,19],[246.89,20]],
+"Tilawah Al Ma’un .m4a.mp3": [[0.67,0],[16.62,1],[40.77,2],[61.12,3],[82.77,4],[107.34,5],[127.88,6],[153.85,7],[179.18,8]]
+};
 const NOTES = { /* "107:4": "Jaga artikulasi huruf ص yang tebal." */ };
 const ALL = [
  [78,"An-Naba","1. An Naba Bayyati.mp3","Bayyati"],
@@ -260,7 +272,12 @@ const ALL = [
  [114,"An-Nas","14. An Nas Bayyati Kurdi.mp3","Bayyati Kurdi"]
 ].map(([n,name,f,m])=>({n,name,f,m}));
 // Menu Tilawah: baru 4 surah (file mp3 sejajar dengan index.html)
-const TIL=[[93,"Ad-Dhuha","Tilawah Ad Dhuha.m4a.mp3",""],[95,"At-Tin","Tilawah At Tin.m4a.mp3",""],[96,"Al-'Alaq","Tilawah Al Alaq .m4a.mp3",""],[107,"Al-Ma'un","Tilawah Al Ma’un .m4a.mp3",""]].map(([n,name,f,m])=>({n,name,f,m}));
+const TIL=[
+ [93,"Ad-Dhuha",["Tilawah Ad Dhuha.m4a.mp3","Tilawah_Ad_Dhuha_m4a.mp3"],""],
+ [95,"At-Tin",["Tilawah At Tin.m4a.mp3","Tilawah_At_Tin_m4a.mp3"],""],
+ [96,"Al-'Alaq",["Tilawah Al Alaq .m4a.mp3","Tilawah Al Alaq.m4a.mp3","Tilawah_Al_Alaq__m4a.mp3"],""],
+ [107,"Al-Ma'un",["Tilawah Al Ma’un .m4a.mp3","Tilawah Al Ma'un .m4a.mp3","Tilawah Al Ma’un.m4a.mp3","Tilawah Al Ma'un.m4a.mp3","Tilawah_Al_Ma_un__m4a.mp3"],""]
+].map(([n,name,f,m])=>({n,name,f,m}));
 let SURAHS=TIL;
 const TOT=[40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 const PRESETS={"Masjid Agung":[40,70,3.5,2.2],"Aula Pesantren":[30,45,1.8,2.5],"Gema Lembut":[20,25,1,3],"Murni (tanpa gema)":[0,0,0.5,3]};
@@ -269,7 +286,7 @@ const PRESETS={"Masjid Agung":[40,70,3.5,2.2],"Aula Pesantren":[30,45,1.8,2.5],"
 const $=id=>document.getElementById(id), audio=$('audio');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let mode='tilawah',dkey='tilawah-done4';const hasTa=n=>mode==='tilawah'||n===78;const W=()=>mode==='murajaah'?'hafal':'selesai';
-let cur=null,cs=null,idx=0,starts=[],segs=[],custom=ls.get('tilawah-times',{}),cal=null,done=ls.get('tilawah-done4',{});
+let cur=null,cs=null,idx=0,starts=[],evSeg=[],evs=[],ei=0,segs=[],custom=ls.get('tilawah-times',{}),cal=null,done=ls.get('tilawah-done4',{});
 $('yay').textContent=CONFIG.yayasan;$('prog').textContent=CONFIG.program;
 $('uName').textContent=CONFIG.ustadz;$('uRole').textContent=CONFIG.peran;
 $('uAv').textContent=CONFIG.ustadz.replace(/^Ust\.?\s*/,'').split(' ').map(w=>w[0]).join('').slice(0,2);
@@ -301,8 +318,8 @@ function tajwid(t){
   return o.join(' · ')||'Perhatikan makhraj dan sifat huruf.';
 }
 async function load(n){
-  audio.pause();audio.removeAttribute('src');starts=[];setIcon(false);
-  cs=SURAHS.find(x=>x.n===n);drawList();
+  audio.pause();audio.removeAttribute('src');starts=[];ei=0;setIcon(false);
+  cs=SURAHS.find(x=>x.n===n);cal=null;if(typeof calBtns==='function')calBtns(false);const si=SURAHS.findIndex(x=>x.n===n);$('prevS').disabled=si<=0;$('nextS').disabled=si>=SURAHS.length-1;cs.fs=[].concat(cs.f);cs.k=cs.fs[0];cs.try=0;drawList();
   $('verses').innerHTML='<div class="msg">Memuat ayat…</div>';
   try{cur=(await(await fetch('https://equran.id/api/v2/surat/'+n)).json()).data;idx=0;
     segs=[{pre:1,nomorAyat:"Ta'awudz",teksArab:'أَعُوذُ بِٱللَّهِ مِنَ ٱلشَّيْطَـٰنِ ٱلرَّجِيمِ',teksLatin:"A'udzu billahi minasy-syaithanir-rajim",teksIndonesia:'Aku berlindung kepada Allah dari godaan setan yang terkutuk.'},
@@ -329,43 +346,53 @@ async function load(n){
     const pk=el.querySelector('.pk');if(pk)pk.onclick=e=>{e.stopPropagation();const r=el.classList.toggle('rv');e.target.textContent=r?'Sembunyikan':'Intip'};
     const ck=el.querySelector('.ck');if(ck)ck.onclick=e=>{e.stopPropagation();const s=new Set(done[n]||[]);s.has(i)?s.delete(i):s.add(i);done[n]=[...s];ls.set(dkey,done);el.classList.toggle('done');e.target.classList.toggle('ok');drawList()};
   });
-  audio.src=encodeURIComponent(cs.f).replace(/^/,CONFIG.audioDir);audio.load();
+  setSrc();
 }
 
 /* ---------- Posisi ayat (perkiraan dari panjang teks) ---------- */
+function setSrc(){audio.src=CONFIG.audioDir+encodeURIComponent(cs.fs[cs.try]);audio.load()}
 function calc(){
-  const set=custom[cs.f]||TIMES[cs.f],ok=set&&set.length===segs.length;$('acc').textContent=ok?'(waktu sesuai kalibrasi)':'(posisi masih perkiraan, gunakan Kalibrasi Waktu)';
-  if(ok)starts=set.slice();else{const w=segs.map(a=>a.teksArab.replace(/[\u064B-\u0652\u0670\u06E1\s]/g,'').length+3),T=w.reduce((a,b)=>a+b,0);let acc=0;
-  starts=w.map(x=>{const t=acc/T*audio.duration;acc+=x;return t})}
-  document.querySelectorAll('.tm').forEach((el,i)=>el.textContent=fmt(starts[i])+' – '+fmt(i+1<starts.length?starts[i+1]:audio.duration));
+  const set=custom[cs.k]||cs.fs.map(x=>TIMES[x]).find(Boolean);let ok=false;
+  if(set&&set.length){
+    if(Array.isArray(set[0])){evs=set.map(([t,i])=>({t,i})).filter(e=>e.i<segs.length);ok=evs.length>0}
+    else if(set.length===segs.length){evs=set.map((t,i)=>({t,i}));ok=true}
+  }
+  if(!ok){const w=segs.map(a=>a.teksArab.replace(/[\u064B-\u0652\u0670\u06E1\s]/g,'').length+3),T=w.reduce((a,b)=>a+b,0);let acc=0;
+    evs=w.map((x,i)=>{const t=acc/T*audio.duration;acc+=x;return{t,i}})}
+  evs.sort((a,b)=>a.t-b.t);starts=evs.map(e=>e.t);evSeg=evs.map(e=>e.i);
+  $('acc').textContent=ok?'(waktu sesuai kalibrasi)':'(posisi masih perkiraan, gunakan Kalibrasi Waktu)';
+  document.querySelectorAll('.tm').forEach((el,i)=>{const p=[];evs.forEach((e,k)=>{if(e.i===i)p.push(fmt(e.t)+' – '+fmt(k+1<evs.length?evs[k+1].t:audio.duration))});el.textContent=p.join('  ·  ')||'--:--'});
   $('t2').textContent=fmt(audio.duration);
 }
 audio.onloadedmetadata=()=>{if(cur)calc()};
-audio.onerror=()=>{if(cs)$('pSub').textContent='File tidak ditemukan: '+cs.f};
+audio.onerror=()=>{if(!cs)return;if(cs.try+1<cs.fs.length){cs.try++;setSrc()}else $('pSub').textContent='File tidak ditemukan: '+cs.fs[0]};
 const idxAt=t=>{let k=0;while(k+1<starts.length&&t>=starts[k+1])k++;return k};
 function mark(){
   document.querySelectorAll('.ayat').forEach((el,k)=>el.classList.toggle('play',k===idx));
-  const g=segs[idx];$('pSub').textContent=g.pre?g.nomorAyat:`Ayat ${g.nomorAyat} dari ${cur.jumlahAyat}`;
+  const g=segs[idx],oc=evSeg.slice(0,ei+1).filter(x=>x===idx).length;$('pSub').textContent=(g.pre?g.nomorAyat:`Ayat ${g.nomorAyat} dari ${cur.jumlahAyat}`)+(oc>1?` · ulangan ke-${oc}`:'');
   if($('follow').checked&&!audio.paused)$('a'+idx).scrollIntoView({behavior:'smooth',block:'center'});
 }
 function seekAyat(i,play){
   if(!cur)return;
   if(!starts.length){if(play)audio.play().catch(()=>{});return}
-  idx=Math.max(0,Math.min(i,segs.length-1));audio.currentTime=starts[idx]+0.01;
+  const e=evSeg.indexOf(i);if(e>=0)seekEvent(e,play);
+}
+function seekEvent(e,play){
+  ei=Math.max(0,Math.min(e,starts.length-1));idx=evSeg[ei];audio.currentTime=starts[ei]+0.01;
   if(play)audio.play().catch(()=>{});mark();
 }
 audio.ontimeupdate=()=>{
   if(!starts.length)return;
   const t=audio.currentTime;$('t1').textContent=fmt(t);if(!seeking)$('seek').value=t/audio.duration*1000||0;
   const k=idxAt(t),lock=$('talaqqi').checked||$('repeat').checked;
-  if(lock&&k>idx&&!audio.seeking){
-    if($('repeat').checked){audio.currentTime=starts[idx]+0.01}
-    else{audio.pause();idx=k;audio.currentTime=starts[idx]+0.01;mark()}
+  if(lock&&k>ei&&!audio.seeking){
+    if($('repeat').checked){audio.currentTime=starts[ei]+0.01}
+    else{audio.pause();ei=k;idx=evSeg[k];audio.currentTime=starts[ei]+0.01;mark()}
     return;
   }
-  if(k!==idx||!document.querySelector('.ayat.play')){idx=k;mark()}
+  if(k!==ei||!document.querySelector('.ayat.play')){ei=k;idx=evSeg[k];mark()}
 };
-audio.onseeked=()=>{if(starts.length&&cur){idx=idxAt(audio.currentTime);mark()}};
+audio.onseeked=()=>{if(starts.length&&cur){ei=idxAt(audio.currentTime);idx=evSeg[ei];mark()}};
 let seeking=false;
 $('seek').oninput=()=>{seeking=true;if(audio.duration)audio.currentTime=$('seek').value/1000*audio.duration};
 $('seek').onchange=()=>seeking=false;
@@ -373,15 +400,17 @@ $('seek').onchange=()=>seeking=false;
 /* ---------- Kontrol player ---------- */
 function setIcon(p){$('play').textContent=p?'⏸':'▶'}
 $('play').onclick=()=>{if(!cur)return;initFx();audio.paused?audio.play().catch(()=>{}):audio.pause()};
-$('prev').onclick=()=>seekAyat(idx-1,!audio.paused);
-$('next').onclick=()=>seekAyat(idx+1,!audio.paused);
-$('stop').onclick=()=>{audio.pause();audio.currentTime=0;idx=0;if(cur)mark()};
+async function goSurah(d){const was=!audio.paused,nx=SURAHS[SURAHS.findIndex(x=>x.n===cs.n)+d];if(!nx)return;await load(nx.n);window.scrollTo({top:0,behavior:'smooth'});if(was)audio.play().catch(()=>{})}
+$('prevS').onclick=()=>goSurah(-1);$('nextS').onclick=()=>goSurah(1);
+$('prev').onclick=()=>seekEvent(ei-1,!audio.paused);
+$('next').onclick=()=>seekEvent(ei+1,!audio.paused);
+$('stop').onclick=()=>{audio.pause();audio.currentTime=0;ei=0;idx=evSeg[0]||0;if(cur&&starts.length)mark()};
 $('speed').onchange=()=>audio.playbackRate=+$('speed').value;
 audio.onplay=()=>{initFx();setIcon(true);audio.playbackRate=+$('speed').value;draw()};
 audio.onpause=()=>setIcon(false);
 audio.onended=async()=>{
   setIcon(false);
-  if($('repeat').checked){seekAyat(idx,true);return}
+  if($('repeat').checked){seekEvent(ei,true);return}
   const k=SURAHS.findIndex(x=>x.n===cs.n),nx=SURAHS[k+1];
   if($('auto').checked&&!$('talaqqi').checked&&nx){$('pSub').textContent='Lanjut ke '+nx.name+'…';await load(nx.n);window.scrollTo({top:0,behavior:'smooth'});audio.play().catch(()=>{})}
   else $('pSub').textContent='Selesai';
@@ -416,16 +445,18 @@ function draw(){
 }
 draw();
 const lbl=g=>g.pre?g.nomorAyat:'Ayat '+g.nomorAyat;
-function calUi(){$('calS').textContent=cal?cal.length+'/'+segs.length:'';$('calMark').textContent=cal&&cal.length<segs.length?'Tandai: '+lbl(segs[cal.length]):'Tandai'}
-$('calGo').onclick=()=>{if(!cur||!audio.duration)return;cal=[];$('calMark').disabled=false;$('calOut').classList.add('hide');$('calCopy').classList.add('hide');audio.currentTime=0;audio.play().catch(()=>{});calUi()};
-$('calMark').onclick=()=>{
-  if(!cal)return;cal.push(+audio.currentTime.toFixed(2));
-  if(cal.length>=segs.length){custom[cs.f]=cal.slice();ls.set('tilawah-times',custom);
-    $('calOut').value=JSON.stringify(cs.f)+': ['+cal.join(', ')+'],';$('calOut').classList.remove('hide');$('calCopy').classList.remove('hide');
-    $('calMark').disabled=true;cal=null;audio.pause();calc()}
-  calUi()};
+const calBtns=on=>['calMark','calRep','calUndo','calDone'].forEach(id=>$(id).disabled=!on);
+function calUi(){$('calS').textContent=cal?cal.length+' penanda':''}
+$('calGo').onclick=()=>{if(!cur||!audio.duration)return;cal=[];$('calSeg').innerHTML=segs.map((g,i)=>`<option value="${i}">${lbl(g)}</option>`).join('');calBtns(true);$('calOut').classList.add('hide');$('calCopy').classList.add('hide');audio.currentTime=0;audio.play().catch(()=>{});calUi()};
+const stamp=i=>{if(!cal)return;const lt=cal.length?cal[cal.length-1][0]:-9;if(audio.currentTime-lt<1){$('calS').textContent='terlalu cepat, tunggu bagian berikutnya';return}cal.push([+audio.currentTime.toFixed(2),i]);$('calSeg').value=Math.min(i+1,segs.length-1);calUi()};
+$('calMark').onclick=()=>stamp(+$('calSeg').value);
+$('calRep').onclick=()=>{if(cal&&cal.length)stamp(cal[cal.length-1][1])};
+$('calUndo').onclick=()=>{if(cal&&cal.length){const x=cal.pop();$('calSeg').value=x[1];calUi()}};
+$('calDone').onclick=()=>{if(!cal||!cal.length)return;custom[cs.k]=cal.slice();ls.set('tilawah-times',custom);
+  $('calOut').value=JSON.stringify(cs.k)+': '+JSON.stringify(cal)+',';$('calOut').classList.remove('hide');$('calCopy').classList.remove('hide');
+  calBtns(false);cal=null;audio.pause();calUi();calc()};
 $('calCopy').onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText($('calOut').value);e.target.textContent='Tersalin';setTimeout(()=>e.target.textContent='Salin data waktu',1200)};
-$('calReset').onclick=()=>{if(!cs)return;delete custom[cs.f];ls.set('tilawah-times',custom);cal=null;$('calMark').disabled=true;calUi();if(audio.duration)calc()};
+$('calReset').onclick=()=>{if(!cs)return;delete custom[cs.k];ls.set('tilawah-times',custom);cal=null;calBtns(false);calUi();if(audio.duration)calc()};
 const cnt=(d,L)=>L.filter(s=>(d[s.n]||[]).filter(i=>i>=(L===TIL||s.n===78?2:1)).length>=TOT[s.n-78]).length;
 function homeStats(){$('stT').textContent=cnt(ls.get('tilawah-done4',{}),TIL)+'/'+TIL.length+' surah selesai';$('stM').textContent=cnt(ls.get('mj-done',{}),ALL)+'/'+ALL.length+' surah hafal'}
 $('hYay').textContent=CONFIG.yayasan;$('hProg').textContent=CONFIG.program;homeStats();
